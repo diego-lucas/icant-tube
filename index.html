@@ -64,6 +64,7 @@ body{padding-top:64px}
 .sec a{float:right;font-weight:normal;font-size:14px;color:#9a9a9f;cursor:pointer}
 .pg{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
 .pg i{display:block;height:100%;background:#ff2a22}
+button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 </style></head><body>
 <div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
 <div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
@@ -288,7 +289,7 @@ $('close').onclick = function(){
   loadHist();
 };
 $('vid').onerror = function(){ if (cur) { setOv('err', 'Este vídeo travou o iPad. Tente de novo ou escolha outro.', 0); } };
-$('brand').onclick = function(){ $('res').innerHTML = ''; $('msg').style.display = 'none'; $('hero').style.display = 'block'; drawRecents(); loadHist(); };
+$('brand').onclick = function(){ if (cur) { $('close').onclick(); } $('q').value = ''; window.scrollTo(0, 0); $('res').innerHTML = ''; $('msg').style.display = 'none'; $('hero').style.display = 'block'; drawRecents(); loadHist(); };
 loadHist();
 drawRecents();
 </script></body></html>
