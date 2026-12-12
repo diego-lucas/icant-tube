@@ -8,6 +8,7 @@ THUMBS = os.path.join(CACHE, "thumbs")
 CFG_PATH = os.path.join(BASE, "config.json")
 HIST_PATH = os.path.join(BASE, "history.json")
 HTML_PATH = os.path.join(BASE, "index.html")
+TITLES_PATH = os.path.join(BASE, "titles.json")
 MAX_CACHE = int(os.environ.get("MAX_CACHE_MB", "2048")) * 1024 * 1024
 MAX_SECS = int(os.environ.get("MAX_MINUTES", "90")) * 60
 PORT = int(os.environ.get("PORT", "8090"))
@@ -24,6 +25,7 @@ app = Flask(__name__)
 jobs = {}
 lock = threading.Lock()
 hlock = threading.Lock()
+tlock = threading.Lock()
 
 
 def load_hist():
@@ -42,6 +44,35 @@ def save_hist(h):
     with open(tmp, "w") as f:
         json.dump(h, f)
     os.replace(tmp, HIST_PATH)
+
+
+def load_titles():
+    try:
+        with open(TITLES_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def set_titles(new):
+    """Guarda titulos {id: {title, secs}} num arquivo proprio, que o historico nao apaga."""
+    with tlock:
+        t = load_titles()
+        t.update(new)
+        tmp = TITLES_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(t, f, ensure_ascii=False)
+        os.replace(tmp, TITLES_PATH)
+
+
+def fetch_title(vid):
+    try:
+        url = ("https://www.youtube.com/oembed?format=json&url="
+               "https://www.youtube.com/watch?v=" + vid)
+        data = urllib.request.urlopen(url, timeout=6).read()
+        return json.loads(data.decode("utf-8")).get("title", "")[:200]
+    except Exception:
+        return ""
 
 
 def get_quality():
@@ -174,6 +205,7 @@ def progress():
                 e["secs"] = int(request.args.get("secs", "0"))
             except ValueError:
                 pass
+            set_titles({vid: {"title": e["title"], "secs": e["secs"]}})
         if request.args.get("t") is not None:
             try:
                 e["pos"] = max(0, int(float(request.args.get("t"))))
@@ -212,6 +244,7 @@ def cache():
 def cache_list():
     with hlock:
         h = load_hist()
+    meta = load_titles()
     items = []
     for f in os.listdir(CACHE):
         if FINAL_RE.match(f):
@@ -221,10 +254,28 @@ def cache_list():
                 continue
             vid = f[:11]
             items.append({"name": f, "id": vid, "quality": f[12:15], "size": st.st_size,
-                          "ts": st.st_mtime, "title": h.get(vid, {}).get("title") or vid,
-                          "duration": h.get(vid, {}).get("duration") or "",
-                          "secs": h.get(vid, {}).get("secs") or 0,
+                          "ts": st.st_mtime, "title": (meta.get(vid) or h.get(vid) or {}).get("title", ""),
+                          "secs": (meta.get(vid) or h.get(vid) or {}).get("secs") or 0,
                           "pos": h.get(vid, {}).get("pos") or 0})
+    missing = [i for i in items if not i["title"]]
+    found = {}
+
+    def look(i):
+        t = fetch_title(i["id"])
+        if t:
+            found[i["id"]] = {"title": t, "secs": 0}
+    ths = [threading.Thread(target=look, args=(i,)) for i in missing]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join(8)
+    if found:
+        set_titles(found)
+    for i in items:
+        if i["id"] in found:
+            i["title"] = found[i["id"]]["title"]
+        i["title"] = i["title"] or i["id"]
+        i["duration"] = fmt_dur(i["secs"])
     items.sort(key=lambda x: x["ts"], reverse=True)
     return jsonify(items=items)
 
@@ -288,6 +339,7 @@ def enqueue():
             e.update(title=title, secs=secs, duration=fmt_dur(secs), ts=int(time.time()))
             h[vid] = e
             save_hist(h)
+        set_titles({vid: {"title": title, "secs": secs}})
     return prepare(vid)
 
 

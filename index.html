@@ -68,9 +68,10 @@ button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 .xb{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border:0;border-radius:15px;background:rgba(0,0,0,.75);color:#fff;font-size:16px;line-height:30px;-webkit-appearance:none}
 .xb:hover{background:#ff2a22}
 .sz{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.8);color:#f6ead2;font-size:11px;font-weight:bold;padding:2px 6px;border-radius:4px}
-#dl{display:none;text-align:left;margin-bottom:12px}
+#dlb{float:right;height:44px;padding:0 16px;margin-left:10px;border:0;border-radius:22px;background:#232326;color:#f6ead2;font-size:15px;font-weight:bold;-webkit-appearance:none}
+#dlb.on{background:#2a1412;color:#fff}
 </style></head><body>
-<div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
+<div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><button id="dlb" type="button">Vídeos baixados</button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
 <div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
 <div id="wrap">
 <div id="player">
@@ -79,7 +80,7 @@ button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 <div id="info"><div id="title"></div><button id="close" type="button">Fechar</button></div>
 </div>
 <div id="res"></div>
-<div id="hero"><img id="logo" src="/static/logo_web.png" alt="iCan’tTube"><div id="tag">O YouTube não roda mais por aqui.<br>Mas a gente dá um jeito.</div><div id="hist"><div class="sec">Continuar assistindo <a id="hclr">limpar</a></div><div id="hrow" class="row"></div></div><div id="dl"><div class="sec">Baixados no celular <span id="dlinfo" style="font-weight:normal;font-size:14px;color:#9a9a9f"></span></div><div id="drow" class="row"></div></div><div id="rec"></div></div>
+<div id="hero"><img id="logo" src="/static/logo_web.png" alt="iCan’tTube"><div id="tag">O YouTube não roda mais por aqui.<br>Mas a gente dá um jeito.</div><div id="hist"><div class="sec">Continuar assistindo <a id="hclr">limpar</a></div><div id="hrow" class="row"></div></div><div id="rec"></div></div>
 <div id="msg" style="display:none"></div>
 <div id="foot">iCan’tTube · feito para o iPad que o YouTube esqueceu</div>
 </div>
@@ -146,6 +147,7 @@ function note(t){
 function search(q){
   q = (q || '').replace(/^\s+|\s+$/g, '');
   if (!q) { return; }
+  leaveDl();
   $('q').value = q;
   $('q').blur();
   $('res').innerHTML = '';
@@ -247,24 +249,35 @@ function loadCache(url, cb){
     $('cinfo').textContent = 'Cache: ' + d.count + ' vídeo(s), ' + mb(d.used) + ' de ' + mb(d.max) + ' · livre no celular: ' + mb(d.free);
   });
 }
-$('cclr').onclick = function(){ loadCache('/api/cache?clear=1', loadDl); };
-function loadDl(){
+$('cclr').onclick = function(){ loadCache('/api/cache?clear=1', function(){ if (dlOpen) { showDl(); } }); };
+var dlOpen = false;
+function showDl(){
+  dlOpen = true;
+  $('dlb').className = 'on';
+  $('hero').style.display = 'none';
   get('/api/cache/list', function(d){
-    var box = $('drow'), i, tot = 0;
-    box.innerHTML = '';
-    if (!d || !d.items || !d.items.length) { $('dl').style.display = 'none'; return; }
+    var res = $('res'), i, tot = 0, hd, row;
+    if (!dlOpen) { return; }
+    res.innerHTML = '';
+    if (!d || !d.items) { note(pick(NET)); return; }
+    if (!d.items.length) { note('Nenhum vídeo baixado ainda.<br>Use "Enviar para o celular" no YouTube ou assista um vídeo aqui.'); return; }
+    $('msg').style.display = 'none';
     for (i = 0; i < d.items.length; i++) { tot += d.items[i].size; }
-    $('dlinfo').textContent = '· ' + d.items.length + ' vídeo(s), ' + mb(tot);
-    $('dl').style.display = 'block';
-    render(d.items, box, function(v){
+    hd = document.createElement('div'); hd.className = 'sec';
+    hd.textContent = 'Vídeos baixados · ' + d.items.length + ' vídeo(s), ' + mb(tot);
+    row = document.createElement('div'); row.className = 'row';
+    res.appendChild(hd); res.appendChild(row);
+    render(d.items, row, function(v){
       if (!window.confirm('Excluir "' + v.title + '" do celular?')) { return; }
       if (cur === v.id) { $('close').onclick(); }
       get('/api/cache/delete?name=' + encodeURIComponent(v.name), function(r){
-        if (r && r.ok) { loadDl(); loadCache(); } else { window.alert('Não foi possível excluir (' + (r && r.error ? r.error : 'erro') + ').'); }
+        if (r && r.ok) { showDl(); loadCache(); } else { window.alert('Não foi possível excluir (' + (r && r.error ? r.error : 'erro') + ').'); }
       });
     });
   });
 }
+function leaveDl(){ dlOpen = false; $('dlb').className = ''; }
+$('dlb').onclick = function(){ if (dlOpen) { $('brand').onclick(); } else { showDl(); } };
 function showCfg(d){
   $('q360').className = d.quality === '360' ? 'opt on' : 'opt';
   $('q720').className = d.quality === '720' ? 'opt on' : 'opt';
@@ -318,9 +331,8 @@ $('close').onclick = function(){
   loadHist();
 };
 $('vid').onerror = function(){ if (cur) { setOv('err', 'Este vídeo travou o iPad. Tente de novo ou escolha outro.', 0); } };
-$('brand').onclick = function(){ if (cur) { $('close').onclick(); } $('q').value = ''; window.scrollTo(0, 0); $('res').innerHTML = ''; $('msg').style.display = 'none'; $('hero').style.display = 'block'; drawRecents(); loadHist(); loadDl(); };
+$('brand').onclick = function(){ leaveDl(); if (cur) { $('close').onclick(); } $('q').value = ''; window.scrollTo(0, 0); $('res').innerHTML = ''; $('msg').style.display = 'none'; $('hero').style.display = 'block'; drawRecents(); loadHist(); };
 loadHist();
-loadDl();
-window.onfocus = loadDl;
+window.onfocus = function(){ if (dlOpen) { showDl(); } };
 drawRecents();
 </script></body></html>

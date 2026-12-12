@@ -3,3 +3,4 @@ __pycache__/
 *.bak
 history.json
 config.json
+titles.json
