@@ -222,7 +222,9 @@ def cache_list():
             vid = f[:11]
             items.append({"name": f, "id": vid, "quality": f[12:15], "size": st.st_size,
                           "ts": st.st_mtime, "title": h.get(vid, {}).get("title") or vid,
-                          "duration": h.get(vid, {}).get("duration") or ""})
+                          "duration": h.get(vid, {}).get("duration") or "",
+                          "secs": h.get(vid, {}).get("secs") or 0,
+                          "pos": h.get(vid, {}).get("pos") or 0})
     items.sort(key=lambda x: x["ts"], reverse=True)
     return jsonify(items=items)
 
