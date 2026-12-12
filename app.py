@@ -375,6 +375,73 @@ def clips_delete():
     return jsonify(ok=True)
 
 
+TS_RE = re.compile(r"^[\s\-\u2022*>\u25b6\u25ba\[(]*((?:\d{1,2}:)?\d{1,2}:\d{2})[\s\])]*[\-\u2013\u2014:.|]*\s*(.*)$")
+
+
+def ts_secs(t):
+    n = 0
+    for p in t.split(":"):
+        n = n * 60 + int(p)
+    return n
+
+
+def fetch_chapters(vid):
+    """Devolve ([(inicio, fim|None, nome)], origem) lendo capitulos ou minutagens da descricao."""
+    r = subprocess.run(["yt-dlp", "-J", "--no-playlist", "--no-warnings", "--skip-download",
+                        "https://www.youtube.com/watch?v=" + vid],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    info = json.loads(r.stdout.decode("utf-8"))
+    dur = info.get("duration") or 0
+    out = []
+    for c in info.get("chapters") or []:
+        end = c.get("end_time")
+        out.append((float(c.get("start_time") or 0),
+                    float(end) if end and (not dur or end < dur - 1) else None,
+                    (c.get("title") or "").strip()))
+    if out:
+        return out, "capitulos"
+    marks = []
+    for line in (info.get("description") or "").splitlines():
+        m = TS_RE.match(line.strip())
+        if m:
+            marks.append((ts_secs(m.group(1)), m.group(2).strip()))
+    if len(marks) < 2:
+        return [], ""
+    marks.sort()
+    for i, (st, name) in enumerate(marks):
+        nxt = marks[i + 1][0] if i + 1 < len(marks) else None
+        out.append((float(st), float(nxt) if nxt is not None and nxt > st else None, name))
+    return out, "descricao"
+
+
+@app.route("/api/clips/import")
+def clips_import():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    try:
+        found, origin = fetch_chapters(vid)
+    except Exception:
+        return jsonify(ok=False, error="nao consegui ler o video no YouTube")
+    with clock:
+        c = load_clips()
+        lst = c.get(vid, [])
+        have = set(it["start"] for it in lst)
+        added = 0
+        for i, (st, en, name) in enumerate(found):
+            st = round(st, 1)
+            if st in have or len(lst) >= 50:
+                continue
+            lst.append({"id": "%x" % (int(time.time() * 1000) + i), "name": name[:60],
+                        "start": st, "end": round(en, 1) if en else None})
+            have.add(st)
+            added += 1
+        if added:
+            c[vid] = lst
+            save_clips(c)
+    return jsonify(ok=True, found=len(found), added=added, origin=origin)
+
+
 @app.route("/api/search")
 def search():
     q = request.args.get("q", "").strip()[:100]

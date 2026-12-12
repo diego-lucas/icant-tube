@@ -98,6 +98,7 @@ button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 <div class="trow" id="spd"><button class="tb" type="button" data-sp="0.5">0,5&times;</button><button class="tb" type="button" data-sp="0.75">0,75&times;</button><button class="tb" type="button" data-sp="1">1&times;</button><button class="tb" type="button" data-sp="1.25">1,25&times;</button></div>
 <div class="tl">Trechos <span id="lpw"><button id="lp" class="tb" type="button" style="height:30px;min-width:0;font-size:13px;margin:0 0 0 8px">Repetir: sim</button></span></div>
 <div id="clips"></div>
+<button id="cimp" class="tb" type="button" style="margin-top:8px">Importar capítulos do YouTube</button>
 <div class="cf" id="cf">
 <input id="cn" class="nm" type="text" placeholder="Nome do trecho (opcional)">
 <input id="cs" type="text" placeholder="Início 0:00"><button id="cms" class="tb" type="button">Marcar</button>
@@ -437,6 +438,19 @@ $('csave').onclick = function(){
     resetClipForm();
     if (activeClip) { activeClip = null; }
     loadClips();
+  });
+};
+$('cimp').onclick = function(){
+  var b = this, id = cur;
+  if (!id) { return; }
+  b.disabled = true; b.textContent = 'Buscando no YouTube...';
+  get('/api/clips/import?id=' + id, function(r){
+    b.disabled = false; b.textContent = 'Importar capítulos do YouTube';
+    if (!r || !r.ok) { window.alert('Não foi possível importar' + (r && r.error ? ': ' + r.error : '.')); return; }
+    if (!r.found) { window.alert('Este vídeo não tem capítulos nem minutagens na descrição.'); }
+    else if (!r.added) { window.alert('Nenhum trecho novo: os ' + r.found + ' já estavam salvos.'); }
+    else { window.alert(r.added + ' trecho(s) importado(s) ' + (r.origin === 'capitulos' ? 'dos capítulos do vídeo.' : 'das minutagens da descrição.')); }
+    if (cur === id) { loadClips(); }
   });
 };
 setInterval(function(){
