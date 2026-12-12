@@ -9,6 +9,7 @@ CFG_PATH = os.path.join(BASE, "config.json")
 HIST_PATH = os.path.join(BASE, "history.json")
 HTML_PATH = os.path.join(BASE, "index.html")
 TITLES_PATH = os.path.join(BASE, "titles.json")
+CLIPS_PATH = os.path.join(BASE, "clips.json")
 MAX_CACHE = int(os.environ.get("MAX_CACHE_MB", "2048")) * 1024 * 1024
 MAX_SECS = int(os.environ.get("MAX_MINUTES", "90")) * 60
 PORT = int(os.environ.get("PORT", "8090"))
@@ -26,6 +27,7 @@ jobs = {}
 lock = threading.Lock()
 hlock = threading.Lock()
 tlock = threading.Lock()
+clock = threading.Lock()
 
 
 def load_hist():
@@ -292,6 +294,84 @@ def cache_delete():
             os.remove(os.path.join(CACHE, name))
         except OSError:
             return jsonify(ok=False, error="nao encontrado")
+    return jsonify(ok=True)
+
+
+def load_clips():
+    try:
+        with open(CLIPS_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_clips(c):
+    tmp = CLIPS_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False)
+    os.replace(tmp, CLIPS_PATH)
+
+
+def num(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(x, 1) if 0 <= x < 86400 else None
+
+
+@app.route("/api/clips")
+def clips_list():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    with clock:
+        items = load_clips().get(vid, [])
+    return jsonify(items=sorted(items, key=lambda x: x["start"]))
+
+
+@app.route("/api/clips/save")
+def clips_save():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    start = num(request.args.get("start"))
+    end = num(request.args.get("end")) if request.args.get("end", "") != "" else None
+    if start is None or (request.args.get("end", "") != "" and end is None):
+        return jsonify(ok=False, error="minutagem invalida")
+    if end is not None and end <= start:
+        return jsonify(ok=False, error="o fim precisa ser depois do inicio")
+    name = (request.args.get("name") or "").strip()[:60]
+    cid = request.args.get("cid", "")
+    with clock:
+        c = load_clips()
+        lst = c.get(vid, [])
+        for it in lst:
+            if cid and it["id"] == cid:
+                it.update(name=name, start=start, end=end)
+                break
+        else:
+            if len(lst) >= 50:
+                return jsonify(ok=False, error="limite de 50 trechos por video")
+            lst.append({"id": "%x" % int(time.time() * 1000), "name": name,
+                        "start": start, "end": end})
+        c[vid] = lst
+        save_clips(c)
+    return jsonify(ok=True)
+
+
+@app.route("/api/clips/delete")
+def clips_delete():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    cid = request.args.get("cid", "")
+    with clock:
+        c = load_clips()
+        c[vid] = [it for it in c.get(vid, []) if it["id"] != cid]
+        if not c[vid]:
+            del c[vid]
+        save_clips(c)
     return jsonify(ok=True)
 
 

@@ -11,6 +11,11 @@ Ao clicar, o servidor do celular baixa o vídeo e ele aparece em
 3. (Opcional) Em **Detalhes → Opções da extensão**, troque o endereço do servidor.
    O padrão é `http://100.67.43.118:8090`.
 
+## Menu de contexto
+
+Clique com o botão direito em qualquer link de vídeo do YouTube (ou na página de um vídeo) e escolha **Enviar para o celular**.
+Se você já tinha a extensão instalada, clique em recarregar (↻) em `chrome://extensions`.
+
 O PC precisa estar na mesma rede Tailscale do celular.
 
 Esta pasta não é enviada para o celular pelo deploy.

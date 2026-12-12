@@ -70,6 +70,19 @@ button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 .sz{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.8);color:#f6ead2;font-size:11px;font-weight:bold;padding:2px 6px;border-radius:4px}
 #dlb{float:right;height:44px;padding:0 16px;margin-left:10px;border:0;border-radius:22px;background:#232326;color:#f6ead2;font-size:15px;font-weight:bold;-webkit-appearance:none}
 #dlb.on{background:#2a1412;color:#fff}
+#tools{padding:4px 14px 14px;border-top:1px solid #2a2a2d}
+.trow{margin-top:10px;font-size:0}
+.tb{display:inline-block;height:44px;min-width:58px;margin:0 6px 6px 0;padding:0 10px;border:0;border-radius:10px;background:#2a2a2d;color:#f6ead2;font-size:15px;font-weight:bold;-webkit-appearance:none}
+.tb.on{background:#ff2a22;color:#fff}
+.tl{font-size:13px;color:#9a9a9f;margin:12px 0 2px}
+.clip{overflow:hidden;margin-top:8px;background:#0f0f10;border:2px solid #2a2a2d;border-radius:10px;padding:10px 12px}
+.clip.on{border-color:#ff2a22;background:#2a1412}
+.clip .ci{float:left;width:-webkit-calc(100% - 150px);width:calc(100% - 150px);font-size:15px;line-height:1.35;cursor:pointer;min-height:36px}
+.clip .ci small{display:block;color:#9a9a9f;font-size:13px}
+.clip .cb{float:right;height:36px;margin-left:6px;padding:0 10px;border:0;border-radius:8px;background:#2a2a2d;color:#ddd;font-size:13px;-webkit-appearance:none}
+.cf{margin-top:10px;font-size:0}
+.cf input{height:44px;border:1px solid #3a3a3d;border-radius:10px;background:#0f0f10;color:#fff;font-size:16px;padding:0 10px;margin:0 6px 6px 0;-webkit-appearance:none;width:96px}
+.cf input.nm{width:-webkit-calc(100% - 6px);width:calc(100% - 6px)}
 </style></head><body>
 <div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><button id="dlb" type="button">Vídeos baixados</button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
 <div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
@@ -78,6 +91,20 @@ button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
 <div id="box"><video id="vid" controls preload="metadata" webkit-playsinline playsinline></video>
 <div id="ov"><div id="ovin"><div id="sp" class="spin"></div><div id="ptxt"></div><div id="bar"><div id="fill"></div></div><button id="retry" type="button">Tentar de novo</button></div></div></div>
 <div id="info"><div id="title"></div><button id="close" type="button">Fechar</button></div>
+<div id="tools">
+<div class="tl">Pular</div>
+<div class="trow"><button class="tb" type="button" data-sk="-10">&minus;10s</button><button class="tb" type="button" data-sk="-5">&minus;5s</button><button class="tb" type="button" data-sk="5">+5s</button><button class="tb" type="button" data-sk="10">+10s</button></div>
+<div class="tl">Velocidade</div>
+<div class="trow" id="spd"><button class="tb" type="button" data-sp="0.5">0,5&times;</button><button class="tb" type="button" data-sp="0.75">0,75&times;</button><button class="tb" type="button" data-sp="1">1&times;</button><button class="tb" type="button" data-sp="1.25">1,25&times;</button></div>
+<div class="tl">Trechos <span id="lpw"><button id="lp" class="tb" type="button" style="height:30px;min-width:0;font-size:13px;margin:0 0 0 8px">Repetir: sim</button></span></div>
+<div id="clips"></div>
+<div class="cf" id="cf">
+<input id="cn" class="nm" type="text" placeholder="Nome do trecho (opcional)">
+<input id="cs" type="text" placeholder="Início 0:00"><button id="cms" class="tb" type="button">Marcar</button>
+<input id="ce" type="text" placeholder="Fim (opcional)"><button id="cme" class="tb" type="button">Marcar</button>
+<button id="csave" class="tb on" type="button">Salvar trecho</button><button id="ccancel" class="tb" type="button" style="display:none">Cancelar</button>
+</div>
+</div>
 </div>
 <div id="res"></div>
 <div id="hero"><img id="logo" src="/static/logo_web.png" alt="iCan’tTube"><div id="tag">O YouTube não roda mais por aqui.<br>Mas a gente dá um jeito.</div><div id="hist"><div class="sec">Continuar assistindo <a id="hclr">limpar</a></div><div id="hrow" class="row"></div></div><div id="rec"></div></div>
@@ -208,6 +235,7 @@ function setOv(mode, text, pct){
 function play(v){
   saveProg(true);
   cur = v.id;
+  activeClip = null; clips = []; resetClipForm(); drawClips(); loadClips();
   if (timer) { clearTimeout(timer); }
   $('player').style.display = 'block';
   $('title').textContent = v.title;
@@ -302,12 +330,123 @@ function saveProg(force){
 }
 $('vid').ontimeupdate = function(){ saveProg(false); };
 $('vid').onpause = function(){ saveProg(true); };
-$('vid').onended = function(){ if (cur) { get('/api/progress?id=' + cur + '&t=0', function(){}); } };
+$('vid').onended = function(){
+  if (activeClip && loopOn) { try { $('vid').currentTime = activeClip.start; $('vid').play(); } catch (e) {} return; }
+  if (cur) { get('/api/progress?id=' + cur + '&t=0', function(){}); } };
 $('vid').onloadedmetadata = function(){
   var vd = $('vid');
   if (resumeAt > 5 && vd.duration && resumeAt < vd.duration - 10) { try { vd.currentTime = resumeAt; } catch (e) {} }
   resumeAt = 0;
+  applySpeed();
 };
+
+/* ---- velocidade, pulos e trechos ---- */
+var clips = [], activeClip = null, editId = '', loopOn = true, speed = parseFloat(store('spd')) || 1;
+function fmtT(t){
+  var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t - h * 3600 - m * 60;
+  var ss = (Math.round(s * 10) / 10), str = ss % 1 ? ss.toFixed(1) : String(ss);
+  if (ss < 10) { str = '0' + str; }
+  return h ? h + ':' + (m < 10 ? '0' : '') + m + ':' + str : m + ':' + str;
+}
+function parseT(v){
+  v = (v || '').replace(/^\s+|\s+$/g, '').replace(',', '.');
+  if (!v) { return null; }
+  var p = v.split(':'), i, n = 0;
+  if (p.length > 3) { return NaN; }
+  for (i = 0; i < p.length; i++) {
+    if (!/^\d+(\.\d+)?$/.test(p[i])) { return NaN; }
+    n = n * 60 + parseFloat(p[i]);
+  }
+  return n;
+}
+function applySpeed(){
+  var vd = $('vid'), b = $('spd').getElementsByTagName('button'), i;
+  try { vd.playbackRate = speed; vd.defaultPlaybackRate = speed; vd.preservesPitch = true; vd.webkitPreservesPitch = true; } catch (e) {}
+  for (i = 0; i < b.length; i++) { b[i].className = parseFloat(b[i].getAttribute('data-sp')) === speed ? 'tb on' : 'tb'; }
+}
+(function(){
+  var b = $('spd').getElementsByTagName('button'), k = document.getElementById('tools').getElementsByTagName('button'), i;
+  for (i = 0; i < b.length; i++) { b[i].onclick = function(){ speed = parseFloat(this.getAttribute('data-sp')); store('spd', String(speed)); applySpeed(); }; }
+  for (i = 0; i < k.length; i++) {
+    if (k[i].getAttribute('data-sk')) {
+      k[i].onclick = function(){
+        var vd = $('vid'), t = vd.currentTime + parseFloat(this.getAttribute('data-sk'));
+        try { vd.currentTime = Math.max(0, vd.duration ? Math.min(t, vd.duration) : t); } catch (e) {}
+      };
+    }
+  }
+})();
+applySpeed();
+$('lp').onclick = function(){ loopOn = !loopOn; this.textContent = 'Repetir: ' + (loopOn ? 'sim' : 'não'); };
+function drawClips(){
+  var box = $('clips'), i;
+  box.innerHTML = '';
+  if (!clips.length) { box.innerHTML = '<div class="lbl" style="padding:6px 0">Nenhum trecho salvo neste vídeo.</div>'; return; }
+  for (i = 0; i < clips.length; i++) {
+    (function(c){
+      var el = document.createElement('div'); el.className = 'clip' + (activeClip && activeClip.id === c.id ? ' on' : '');
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'cb'; del.textContent = 'Excluir';
+      del.onclick = function(){
+        if (!window.confirm('Excluir este trecho?')) { return; }
+        if (activeClip && activeClip.id === c.id) { activeClip = null; }
+        get('/api/clips/delete?id=' + cur + '&cid=' + c.id, function(){ loadClips(); });
+      };
+      var ed = document.createElement('button'); ed.type = 'button'; ed.className = 'cb'; ed.textContent = 'Editar';
+      ed.onclick = function(){
+        editId = c.id; $('cn').value = c.name || ''; $('cs').value = fmtT(c.start); $('ce').value = c.end === null ? '' : fmtT(c.end);
+        $('csave').textContent = 'Atualizar trecho'; $('ccancel').style.display = 'inline-block';
+      };
+      var inf = document.createElement('div'); inf.className = 'ci';
+      inf.innerHTML = '<span></span><small></small>';
+      inf.firstChild.textContent = c.name || 'Trecho ' + (i + 1);
+      inf.lastChild.textContent = fmtT(c.start) + ' → ' + (c.end === null ? 'fim do vídeo' : fmtT(c.end));
+      inf.onclick = function(){ pickClip(c); };
+      el.appendChild(del); el.appendChild(ed); el.appendChild(inf);
+      box.appendChild(el);
+    })(clips[i]);
+  }
+}
+function pickClip(c){
+  var vd = $('vid');
+  if (activeClip && activeClip.id === c.id) { activeClip = null; drawClips(); return; }
+  activeClip = c;
+  try { vd.currentTime = c.start; } catch (e) {}
+  try { vd.play(); } catch (e2) {}
+  drawClips();
+}
+function loadClips(){
+  var id = cur;
+  if (!id) { return; }
+  get('/api/clips?id=' + id, function(d){ if (cur === id) { clips = d && d.items ? d.items : []; drawClips(); } });
+}
+function resetClipForm(){
+  editId = ''; $('cn').value = ''; $('cs').value = ''; $('ce').value = '';
+  $('csave').textContent = 'Salvar trecho'; $('ccancel').style.display = 'none';
+}
+$('ccancel').onclick = resetClipForm;
+$('cms').onclick = function(){ $('cs').value = fmtT($('vid').currentTime || 0); };
+$('cme').onclick = function(){ $('ce').value = fmtT($('vid').currentTime || 0); };
+$('csave').onclick = function(){
+  if (!cur) { return; }
+  var s = parseT($('cs').value), e = parseT($('ce').value);
+  if (s === null) { s = 0; }
+  if (isNaN(s) || (e !== null && isNaN(e))) { window.alert('Minutagem inválida. Use o formato 1:23 ou 83 (segundos).'); return; }
+  if (e !== null && e <= s) { window.alert('O fim precisa ser depois do início.'); return; }
+  get('/api/clips/save?id=' + cur + '&start=' + s + '&end=' + (e === null ? '' : e) + '&name=' + encodeURIComponent($('cn').value) + '&cid=' + editId, function(r){
+    if (!r || !r.ok) { window.alert('Não foi possível salvar' + (r && r.error ? ': ' + r.error : '.')); return; }
+    resetClipForm();
+    if (activeClip) { activeClip = null; }
+    loadClips();
+  });
+};
+setInterval(function(){
+  var vd = $('vid');
+  if (!activeClip || vd.paused || !cur) { return; }
+  if (vd.currentTime < activeClip.start - 0.5) { try { vd.currentTime = activeClip.start; } catch (e) {} return; }
+  if (activeClip.end !== null && vd.currentTime >= activeClip.end) {
+    if (loopOn) { try { vd.currentTime = activeClip.start; } catch (e2) {} } else { vd.pause(); }
+  }
+}, 100);
 function loadHist(){
   get('/api/history', function(d){
     var box = $('hrow');
@@ -326,6 +465,7 @@ $('close').onclick = function(){
   vd.pause();
   vd.removeAttribute('src');
   cur = null;
+  activeClip = null;
   if (timer) { clearTimeout(timer); }
   $('player').style.display = 'none';
   loadHist();
