@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>iCan’tTube</title>
+<link rel="apple-touch-icon" href="/static/icon.png">
+<link rel="icon" href="/static/icon.png">
+<meta name="apple-mobile-web-app-title" content="iCan’tTube">
+<style>
+*{-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#0f0f10;color:#f1f1f1;font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif}
+body{padding-top:64px}
+#top{position:fixed;top:0;left:0;right:0;height:64px;background:#141414;border-bottom:3px solid #ff2a22;z-index:10;padding:9px 12px 0}
+#f{margin:0;overflow:hidden}
+#q{float:left;width:-webkit-calc(100% - 84px);width:calc(100% - 84px);height:44px;border:1px solid #3a3a3d;border-right:0;border-radius:22px 0 0 22px;background:#0f0f10;color:#fff;font-size:17px;padding:0 16px;-webkit-appearance:none;outline:none}
+#go{float:left;width:84px;height:44px;border:0;border-radius:0 22px 22px 0;background:#ff4e45;color:#fff;font-size:16px;font-weight:bold;-webkit-appearance:none}
+#wrap{max-width:1100px;margin:0 auto;padding:14px 12px}
+#player{display:none;margin-bottom:18px;background:#181819;border-radius:12px;overflow:hidden}
+#box{position:relative;padding-top:56.25%;background:#000}
+#vid{position:absolute;top:0;left:0;width:100%;height:100%;background:#000}
+#ov{display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.82);text-align:center}
+#ovin{position:absolute;left:0;right:0;top:50%;-webkit-transform:translateY(-50%);transform:translateY(-50%);padding:0 24px}
+.spin{width:34px;height:34px;border:4px solid #333;border-top-color:#ff4e45;border-radius:50%;margin:0 auto 12px;-webkit-animation:sp 1s linear infinite;animation:sp 1s linear infinite}
+@-webkit-keyframes sp{to{-webkit-transform:rotate(360deg)}}
+@keyframes sp{to{transform:rotate(360deg)}}
+#ptxt{font-size:16px;line-height:1.4}
+#bar{height:6px;background:#333;border-radius:3px;max-width:320px;margin:12px auto 0;overflow:hidden}
+#fill{height:100%;width:0;background:#ff4e45;-webkit-transition:width .4s;transition:width .4s}
+#retry{display:none;margin:14px auto 0;padding:10px 20px;border:0;border-radius:20px;background:#ff4e45;color:#fff;font-size:16px;font-weight:bold}
+#info{padding:12px 14px;overflow:hidden}
+#title{float:left;width:-webkit-calc(100% - 96px);width:calc(100% - 96px);font-size:17px;line-height:1.35}
+#close{float:right;width:84px;padding:8px 0;border:0;border-radius:18px;background:#2a2a2d;color:#fff;font-size:15px}
+#res{font-size:0}
+.card{display:inline-block;vertical-align:top;width:48%;margin:0 1% 20px;font-size:14px}
+@media (min-width:700px){.card{width:31.2%}}
+@media (min-width:1000px){.card{width:22.9%}}
+.th{position:relative;padding-top:56.25%;background:#232326;border-radius:10px;overflow:hidden}
+.th img{position:absolute;top:0;left:0;width:100%;height:100%}
+.dur{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:bold;padding:2px 6px;border-radius:4px}
+.ct{margin-top:8px;font-size:14px;line-height:1.3em;max-height:2.6em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card:active .th{opacity:.7}
+#msg{padding:30px 10px;text-align:center;color:#9a9a9f;font-size:16px;line-height:1.5}
+#brand{float:left;height:44px;line-height:42px;padding:0 16px;margin-right:12px;background:#000;border-radius:22px;border-bottom:3px solid #ff2a22;font-size:20px;font-weight:900;color:#f6ead2;letter-spacing:-.5px;cursor:pointer}
+#brand b{color:#ff2a22}
+@media (max-width:560px){#brand{display:none}}
+#hero{text-align:center;padding:6px 0 4px}
+#logo{width:80%;max-width:460px;height:auto}
+#tag{font-size:18px;line-height:1.5;color:#f6ead2;margin:6px 0 18px}
+#rec{margin-top:6px}
+.ct{color:#f6ead2}
+#foot{text-align:center;color:#6f6f74;font-size:13px;padding:10px 0 30px}
+#rec{margin-top:18px}
+.chip{display:inline-block;padding:9px 16px;margin:0 8px 8px 0;border-radius:20px;background:#232326;color:#ddd;font-size:15px}
+#gear{padding:0;-webkit-appearance:none;float:right;width:44px;height:44px;margin-left:10px;border:0;border-radius:22px;background:#232326;color:#f6ead2;font-size:22px}
+#cfg{display:none;position:fixed;top:66px;right:12px;width:290px;background:#181819;border:1px solid #333;border-radius:12px;padding:14px;z-index:11;-webkit-box-shadow:0 6px 20px rgba(0,0,0,.6);box-shadow:0 6px 20px rgba(0,0,0,.6)}
+.lbl{font-size:14px;color:#9a9a9f;line-height:1.4}
+.opt{display:block;width:100%;margin-top:8px;padding:12px;border:2px solid #333;border-radius:10px;background:#0f0f10;color:#ddd;font-size:16px}
+.opt.on{border-color:#ff2a22;color:#fff;background:#2a1412}
+.row{font-size:0}
+#hist{display:none;text-align:left;margin-bottom:12px}
+.sec{font-size:16px;font-weight:bold;color:#f6ead2;margin:6px 4px 10px}
+.sec a{float:right;font-weight:normal;font-size:14px;color:#9a9a9f;cursor:pointer}
+.pg{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
+.pg i{display:block;height:100%;background:#ff2a22}
+</style></head><body>
+<div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
+<div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
+<div id="wrap">
+<div id="player">
+<div id="box"><video id="vid" controls preload="metadata" webkit-playsinline playsinline></video>
+<div id="ov"><div id="ovin"><div id="sp" class="spin"></div><div id="ptxt"></div><div id="bar"><div id="fill"></div></div><button id="retry" type="button">Tentar de novo</button></div></div></div>
+<div id="info"><div id="title"></div><button id="close" type="button">Fechar</button></div>
+</div>
+<div id="res"></div>
+<div id="hero"><img id="logo" src="/static/logo_web.png" alt="iCan’tTube"><div id="tag">O YouTube não roda mais por aqui.<br>Mas a gente dá um jeito.</div><div id="hist"><div class="sec">Continuar assistindo <a id="hclr">limpar</a></div><div id="hrow" class="row"></div></div><div id="rec"></div></div>
+<div id="msg" style="display:none"></div>
+<div id="foot">iCan’tTube · feito para o iPad que o YouTube esqueceu</div>
+</div>
+<script>
+var timer = null, cur = null, resumeAt = 0, lastSave = 0;
+function $(i){ return document.getElementById(i); }
+function store(k, v){
+  try { if (v === undefined) { return window.localStorage.getItem(k); } window.localStorage.setItem(k, v); } catch (e) {}
+  return null;
+}
+function recents(){
+  var r = [];
+  try { r = JSON.parse(store('rec') || '[]'); } catch (e) {}
+  return r;
+}
+function addRecent(q){
+  var r = recents(), o = [q], i;
+  for (i = 0; i < r.length; i++) { if (r[i] !== q && o.length < 8) { o.push(r[i]); } }
+  store('rec', JSON.stringify(o));
+}
+function drawRecents(){
+  var box = $('rec'), r = recents(), i;
+  box.innerHTML = '';
+  for (i = 0; i < r.length; i++) {
+    (function(t){
+      var c = document.createElement('span');
+      c.className = 'chip';
+      c.textContent = t;
+      c.onclick = function(){ search(t); };
+      box.appendChild(c);
+    })(r[i]);
+  }
+}
+function get(url, cb){
+  var x = new XMLHttpRequest();
+  x.open('GET', url, true);
+  x.timeout = 90000;
+  x.onload = function(){ var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} cb(d); };
+  x.onerror = function(){ cb(null); };
+  x.ontimeout = function(){ cb(null); };
+  x.send();
+}
+var PH = ['Convencendo o YouTube a falar com este iPad...', 'Soprando a poeira do iOS 9...', 'Juntando imagem e som com fita adesiva digital...', 'Esse iPad já viu coisa pior. Aguenta aí...', 'Quase lá. O iPad pediu um café...', 'Aquecendo os pixels...', 'Pedindo licença ao YouTube...', 'Desamassando os bytes...', 'Ajeitando o som com carinho...', 'Alongando o Wi-Fi...'], tick = 0;
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+var SRCH = ['Buscando... se o YouTube deixar.', 'Perguntando ao YouTube com educação...', 'Vasculhando a internet com o iPad nas costas...', 'Chamando o YouTube pelo interfone...'];
+var EMPTY = ['Nada encontrado. Até o YouTube ficou sem resposta.', 'Procurei, procurei e nada. Tente outras palavras.', 'Zero resultados. O iPad conferiu duas vezes.'];
+var NET = ['O iPad perdeu o contato com o servidor.', 'O servidor tropeçou no caminho. Tente de novo.', 'Sem sinal de fumaça do servidor. Tente de novo.'];
+var VERR = ['Esse vídeo não quis tocar neste iPad.', 'O iPad torceu o nariz para este vídeo. Tente outro.'];
+var ERR = {
+  blocked: ['O YouTube desconfiou que este iPad é um robô. Ele só é veterano.', 'O YouTube fechou a porta na nossa cara. Tente de novo em alguns minutos.', 'Bloqueio do YouTube! O iPad jura que é humano.'],
+  age: ['Esse vídeo pede confirmação de idade, e o iPad esqueceu o RG em casa.', 'Trava de idade do YouTube. Este iPad não tem como provar a maioridade.'],
+  long: ['Esse vídeo (ou live) é longo demais para a paciência deste iPad.', 'Vídeo longo ou ao vivo: o iPad pede algo mais curtinho.'],
+  gone: ['O vídeo sumiu. Nem o YouTube sabe onde foi parar.', 'Esse vídeo está indisponível. Deve ter fugido.'],
+  other: ['Algo deu errado. Até o iPad suspirou.', 'Deu ruim por aqui. Tente de novo ou escolha outro.']
+};
+function errText(d){
+  var k = ERR[d.kind] ? d.kind : 'other';
+  return pick(ERR[k]) + (k === 'other' && d.error ? ' (' + d.error + ')' : '');
+}
+function note(t){
+  $('msg').style.display = 'block';
+  $('msg').innerHTML = t;
+}
+function search(q){
+  q = (q || '').replace(/^\s+|\s+$/g, '');
+  if (!q) { return; }
+  $('q').value = q;
+  $('q').blur();
+  $('res').innerHTML = '';
+  $('hero').style.display = 'none';
+  note('<div class="spin"></div>' + pick(SRCH));
+  get('/api/search?q=' + encodeURIComponent(q), function(d){
+    if (!d || !d.results) { $('hero').style.display = 'block'; note(pick(NET)); return; }
+    addRecent(q);
+    drawRecents();
+    if (!d.results.length) { $('hero').style.display = 'block'; note(d.kind && ERR[d.kind] ? pick(ERR[d.kind]) : pick(EMPTY)); return; }
+    $('msg').style.display = 'none';
+    render(d.results);
+  });
+}
+function render(list, box){
+  var i;
+  box = box || $('res');
+  box.innerHTML = '';
+  for (i = 0; i < list.length; i++) {
+    (function(v){
+      var c = document.createElement('div'); c.className = 'card';
+      var th = document.createElement('div'); th.className = 'th';
+      var im = document.createElement('img'); im.src = '/thumb/' + v.id;
+      th.appendChild(im);
+      if (v.pos && v.secs) {
+        var pg = document.createElement('div'); pg.className = 'pg';
+        pg.innerHTML = '<i style="width:' + Math.min(100, Math.round(v.pos * 100 / v.secs)) + '%"></i>';
+        th.appendChild(pg);
+      }
+      if (v.duration) {
+        var d = document.createElement('div'); d.className = 'dur'; d.textContent = v.duration;
+        th.appendChild(d);
+      }
+      var t = document.createElement('div'); t.className = 'ct'; t.textContent = v.title;
+      c.appendChild(th); c.appendChild(t);
+      c.onclick = function(){ play(v); };
+      box.appendChild(c);
+    })(list[i]);
+  }
+}
+function setOv(mode, text, pct){
+  var ov = $('ov');
+  if (mode === 'off') { ov.style.display = 'none'; return; }
+  ov.style.display = 'block';
+  $('ptxt').textContent = text;
+  $('sp').style.display = mode === 'work' ? 'block' : 'none';
+  $('bar').style.display = mode === 'work' ? 'block' : 'none';
+  $('retry').style.display = mode === 'err' ? 'inline-block' : 'none';
+  $('fill').style.width = (pct || 0) + '%';
+}
+function play(v){
+  saveProg(true);
+  cur = v.id;
+  if (timer) { clearTimeout(timer); }
+  $('player').style.display = 'block';
+  $('title').textContent = v.title;
+  get('/api/progress?id=' + v.id + '&title=' + encodeURIComponent(v.title) + '&duration=' + encodeURIComponent(v.duration || '') + '&secs=' + (v.secs || 0), function(){});
+  var vd = $('vid');
+  vd.pause();
+  vd.removeAttribute('src');
+  vd.poster = '/thumb/' + v.id;
+  tick = Math.floor(Math.random() * PH.length) * 3;
+  setOv('work', pick(PH), 0);
+  window.scrollTo(0, 0);
+  prep(v.id);
+}
+function prep(id){
+  if (cur !== id) { return; }
+  get('/api/prepare/' + id, function(d){
+    if (cur !== id) { return; }
+    if (!d) { setOv('err', pick(NET), 0); return; }
+    if (d.state === 'ready') {
+      setOv('off');
+      var vd = $('vid');
+      resumeAt = d.pos || 0;
+      vd.src = '/video/' + d.file;
+      vd.load();
+      try { vd.play(); } catch (e) {}
+    } else if (d.state === 'error') {
+      setOv('err', errText(d), 0);
+    } else {
+      tick++; setOv('work', PH[Math.floor(tick / 3) % PH.length] + (d.pct >= 100 ? ' (finalizando)' : ' (' + d.pct + '%)'), d.pct);
+      timer = setTimeout(function(){ prep(id); }, 1500);
+    }
+  });
+}
+function mb(b){ return b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : Math.round(b / 1048576) + ' MB'; }
+function loadCache(url){
+  get(url || '/api/cache', function(d){
+    if (!d) { return; }
+    $('cinfo').textContent = 'Cache: ' + d.count + ' vídeo(s), ' + mb(d.used) + ' de ' + mb(d.max) + ' · livre no celular: ' + mb(d.free);
+  });
+}
+$('cclr').onclick = function(){ loadCache('/api/cache?clear=1'); };
+function showCfg(d){
+  $('q360').className = d.quality === '360' ? 'opt on' : 'opt';
+  $('q720').className = d.quality === '720' ? 'opt on' : 'opt';
+}
+function setQ(q){ get('/api/config?quality=' + q, function(d){ if (d) { showCfg(d); } }); }
+$('gear').onclick = function(){
+  var c = $('cfg');
+  if (c.style.display === 'block') { c.style.display = 'none'; return; }
+  c.style.display = 'block';
+  loadCache();
+  get('/api/config', function(d){ if (d) { showCfg(d); } });
+};
+$('q360').onclick = function(){ setQ('360'); };
+$('q720').onclick = function(){ setQ('720'); };
+function saveProg(force){
+  var vd = $('vid');
+  if (!cur || !vd.src || !vd.currentTime) { return; }
+  var now = new Date().getTime();
+  if (!force && now - lastSave < 5000) { return; }
+  lastSave = now;
+  get('/api/progress?id=' + cur + '&t=' + Math.floor(vd.currentTime), function(){});
+}
+$('vid').ontimeupdate = function(){ saveProg(false); };
+$('vid').onpause = function(){ saveProg(true); };
+$('vid').onended = function(){ if (cur) { get('/api/progress?id=' + cur + '&t=0', function(){}); } };
+$('vid').onloadedmetadata = function(){
+  var vd = $('vid');
+  if (resumeAt > 5 && vd.duration && resumeAt < vd.duration - 10) { try { vd.currentTime = resumeAt; } catch (e) {} }
+  resumeAt = 0;
+};
+function loadHist(){
+  get('/api/history', function(d){
+    var box = $('hrow');
+    box.innerHTML = '';
+    if (!d || !d.items || !d.items.length) { $('hist').style.display = 'none'; return; }
+    $('hist').style.display = 'block';
+    render(d.items, box);
+  });
+}
+$('hclr').onclick = function(){ get('/api/history?clear=1', function(){ loadHist(); }); };
+$('f').onsubmit = function(){ search($('q').value); return false; };
+$('retry').onclick = function(){ setOv('work', 'Preparando o vídeo...', 0); prep(cur); };
+$('close').onclick = function(){
+  var vd = $('vid');
+  saveProg(true);
+  vd.pause();
+  vd.removeAttribute('src');
+  cur = null;
+  if (timer) { clearTimeout(timer); }
+  $('player').style.display = 'none';
+  loadHist();
+};
+$('vid').onerror = function(){ if (cur) { setOv('err', 'Este vídeo travou o iPad. Tente de novo ou escolha outro.', 0); } };
+$('brand').onclick = function(){ $('res').innerHTML = ''; $('msg').style.display = 'none'; $('hero').style.display = 'block'; drawRecents(); loadHist(); };
+loadHist();
+drawRecents();
+</script></body></html>

@@ -1,0 +1,290 @@
+import os, re, json, time, shutil, subprocess, threading, urllib.request
+from flask import Flask, request, jsonify, send_file, abort, Response
+
+HOME = os.path.expanduser("~")
+BASE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HOME, "cache", "ipad-yt")
+THUMBS = os.path.join(CACHE, "thumbs")
+CFG_PATH = os.path.join(BASE, "config.json")
+HIST_PATH = os.path.join(BASE, "history.json")
+HTML_PATH = os.path.join(BASE, "index.html")
+MAX_CACHE = int(os.environ.get("MAX_CACHE_MB", "2048")) * 1024 * 1024
+MAX_SECS = int(os.environ.get("MAX_MINUTES", "90")) * 60
+PORT = int(os.environ.get("PORT", "8090"))
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+FINAL_RE = re.compile(r"^[A-Za-z0-9_-]{11}_(360|720)\.mp4$")
+PCT_RE = re.compile(r"(\d+(?:\.\d+)?)%")
+FMTS = {
+    "720": ("bv*[vcodec^=avc1][height<=720]+ba[acodec^=mp4a]/"
+            "b[vcodec^=avc1][acodec^=mp4a][height<=720]/18"),
+    "360": "18/b[vcodec^=avc1][acodec^=mp4a][height<=360]",
+}
+
+app = Flask(__name__)
+jobs = {}
+lock = threading.Lock()
+hlock = threading.Lock()
+
+
+def load_hist():
+    try:
+        with open(HIST_PATH) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_hist(h):
+    if len(h) > 50:
+        for k in sorted(h, key=lambda k: h[k].get("ts", 0))[:len(h) - 50]:
+            del h[k]
+    tmp = HIST_PATH + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(h, f)
+    os.replace(tmp, HIST_PATH)
+
+
+def get_quality():
+    try:
+        with open(CFG_PATH) as f:
+            q = json.load(f).get("quality")
+        if q in FMTS:
+            return q
+    except Exception:
+        pass
+    return "720"
+
+
+def fmt_dur(s):
+    if not s:
+        return ""
+    s = int(s)
+    h, r = divmod(s, 3600)
+    m, sec = divmod(r, 60)
+    return "%d:%02d:%02d" % (h, m, sec) if h else "%d:%02d" % (m, sec)
+
+
+def classify(text):
+    t = (text or "").lower()
+    if "confirm your age" in t or "age-restricted" in t or "inappropriate for some users" in t:
+        return "age"
+    if ("sign in to confirm" in t or "not a bot" in t or "http error 403" in t
+            or "http error 429" in t or "too many requests" in t):
+        return "blocked"
+    if "does not pass filter" in t or "live event" in t or "is live" in t:
+        return "long"
+    if "unavailable" in t or "private video" in t or "removed" in t or "not available" in t:
+        return "gone"
+    return ""
+
+
+def prune():
+    files = [os.path.join(CACHE, f) for f in os.listdir(CACHE) if FINAL_RE.match(f)]
+    files.sort(key=os.path.getmtime)
+    total = sum(os.path.getsize(f) for f in files)
+    while len(files) > 1 and total > MAX_CACHE:
+        f = files.pop(0)
+        total -= os.path.getsize(f)
+        os.remove(f)
+
+
+def cleanup_partials():
+    for f in os.listdir(CACHE):
+        p = os.path.join(CACHE, f)
+        if os.path.isfile(p) and not FINAL_RE.match(f):
+            os.remove(p)
+
+
+def worker(vid, q, name):
+    job = jobs[name]
+    path = os.path.join(CACHE, name + ".mp4")
+    cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--newline", "--progress",
+           "--progress-template", "download:PCT %(progress._percent_str)s",
+           "--match-filter", "duration<=%d" % MAX_SECS,
+           "-f", FMTS[q], "--merge-output-format", "mp4",
+           "--postprocessor-args", "Merger:-movflags +faststart",
+           "-o", os.path.join(CACHE, name + ".%(ext)s"),
+           "https://www.youtube.com/watch?v=" + vid]
+    tail = []
+    try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             universal_newlines=True)
+        for line in p.stdout:
+            line = line.strip()
+            m = PCT_RE.search(line)
+            if line.startswith("PCT") and m:
+                job["pct"] = int(float(m.group(1)))
+            elif line:
+                tail = (tail + [line])[-4:]
+        p.wait()
+    except Exception as e:
+        tail = [str(e)]
+    with lock:
+        if os.path.exists(path):
+            jobs.pop(name, None)
+            prune()
+        else:
+            errs = [t for t in tail if t.startswith("ERROR")]
+            job["state"] = "error"
+            job["error"] = (errs[-1] if errs else "video longo demais, ao vivo ou indisponivel")[:200]
+            job["kind"] = classify("\n".join(tail))
+
+
+@app.route("/")
+def index():
+    with open(HTML_PATH, "rb") as f:
+        r = Response(f.read(), mimetype="text/html")
+    r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
+@app.route("/api/config")
+def config():
+    q = request.args.get("quality")
+    if q in FMTS:
+        with open(CFG_PATH, "w") as f:
+            json.dump({"quality": q}, f)
+    return jsonify(quality=get_quality())
+
+
+@app.route("/api/history")
+def history():
+    with hlock:
+        h = load_hist()
+        if request.args.get("clear"):
+            h = {}
+            save_hist(h)
+        items = sorted(h.values(), key=lambda x: x.get("ts", 0), reverse=True)
+    return jsonify(items=items[:30])
+
+
+@app.route("/api/progress")
+def progress():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    with hlock:
+        h = load_hist()
+        e = h.get(vid) or {"id": vid, "title": "", "duration": "", "secs": 0, "pos": 0}
+        title = request.args.get("title")
+        if title:
+            e["title"] = title[:200]
+            e["duration"] = request.args.get("duration", "")[:12]
+            try:
+                e["secs"] = int(request.args.get("secs", "0"))
+            except ValueError:
+                pass
+        if request.args.get("t") is not None:
+            try:
+                e["pos"] = max(0, int(float(request.args.get("t"))))
+            except ValueError:
+                pass
+        e["ts"] = int(time.time())
+        h[vid] = e
+        save_hist(h)
+    return jsonify(ok=True)
+
+
+@app.route("/api/cache")
+def cache():
+    if request.args.get("clear"):
+        with lock:
+            busy = [n + ".mp4" for n in jobs]
+            for f in os.listdir(CACHE):
+                if FINAL_RE.match(f) and f not in busy:
+                    try:
+                        os.remove(os.path.join(CACHE, f))
+                    except OSError:
+                        pass
+    used = 0
+    count = 0
+    for f in os.listdir(CACHE):
+        if FINAL_RE.match(f):
+            try:
+                used += os.path.getsize(os.path.join(CACHE, f))
+                count += 1
+            except OSError:
+                pass
+    return jsonify(count=count, used=used, max=MAX_CACHE, free=shutil.disk_usage(CACHE).free)
+
+
+@app.route("/api/search")
+def search():
+    q = request.args.get("q", "").strip()[:100]
+    if not q:
+        return jsonify(results=[])
+    try:
+        r = subprocess.run(
+            ["yt-dlp", "--flat-playlist", "--dump-json", "--no-warnings", "ytsearch12:" + q],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            universal_newlines=True, timeout=60)
+    except Exception:
+        return jsonify(error="busca falhou"), 500
+    out = r.stdout
+    res = []
+    for line in out.splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if ID_RE.match(d.get("id", "")):
+            res.append({"id": d["id"], "title": d.get("title") or "",
+                        "duration": fmt_dur(d.get("duration")),
+                        "secs": int(d.get("duration") or 0)})
+    kind = classify(r.stderr) if not res else ""
+    return jsonify(results=res, kind=kind)
+
+
+@app.route("/api/prepare/<vid>")
+def prepare(vid):
+    if not ID_RE.match(vid):
+        abort(404)
+    q = get_quality()
+    name = "%s_%s" % (vid, q)
+    path = os.path.join(CACHE, name + ".mp4")
+    with lock:
+        if os.path.exists(path):
+            os.utime(path, None)
+            pos = load_hist().get(vid, {}).get("pos", 0)
+            return jsonify(state="ready", file=name + ".mp4", pos=pos)
+        job = jobs.get(name)
+        if job is None:
+            job = {"state": "working", "pct": 0}
+            jobs[name] = job
+            threading.Thread(target=worker, args=(vid, q, name), daemon=True).start()
+        elif job["state"] == "error":
+            jobs.pop(name, None)
+            return jsonify(state="error", error=job["error"], kind=job.get("kind", ""))
+        return jsonify(state="working", pct=job["pct"])
+
+
+@app.route("/video/<name>")
+def video(name):
+    if not FINAL_RE.match(name) or not os.path.exists(os.path.join(CACHE, name)):
+        abort(404)
+    return send_file(os.path.join(CACHE, name), mimetype="video/mp4",
+                     conditional=True, max_age=0)
+
+
+@app.route("/thumb/<vid>")
+def thumb(vid):
+    if not ID_RE.match(vid):
+        abort(404)
+    path = os.path.join(THUMBS, vid + ".jpg")
+    if not os.path.exists(path):
+        try:
+            data = urllib.request.urlopen(
+                "https://i.ytimg.com/vi/%s/mqdefault.jpg" % vid, timeout=15).read()
+        except Exception:
+            abort(404)
+        with open(path, "wb") as f:
+            f.write(data)
+    r = send_file(path, mimetype="image/jpeg")
+    r.headers["Cache-Control"] = "max-age=86400"
+    return r
+
+
+if __name__ == "__main__":
+    os.makedirs(THUMBS, exist_ok=True)
+    cleanup_partials()
+    app.run(host="0.0.0.0", port=PORT, threaded=True)
