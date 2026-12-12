@@ -269,6 +269,26 @@ def search():
     return jsonify(results=res, kind=kind)
 
 
+@app.route("/api/enqueue")
+def enqueue():
+    vid = request.args.get("id", "")
+    if not ID_RE.match(vid):
+        abort(404)
+    title = (request.args.get("title") or "").strip()[:200]
+    if title:
+        try:
+            secs = int(request.args.get("secs", "0"))
+        except ValueError:
+            secs = 0
+        with hlock:
+            h = load_hist()
+            e = h.get(vid) or {"id": vid, "pos": 0}
+            e.update(title=title, secs=secs, duration=fmt_dur(secs), ts=int(time.time()))
+            h[vid] = e
+            save_hist(h)
+    return prepare(vid)
+
+
 @app.route("/api/prepare/<vid>")
 def prepare(vid):
     if not ID_RE.match(vid):

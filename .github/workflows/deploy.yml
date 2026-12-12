@@ -55,7 +55,7 @@ jobs:
       - name: Enviar arquivos
         run: |
           set -o pipefail
-          tar czf - --exclude=.git --exclude=.github --exclude=.gitignore --exclude=.gitattributes . \
+          tar czf - --exclude=.git --exclude=.github --exclude=.gitignore --exclude=.gitattributes --exclude=extensao . \
             | ssh celular 'tar xzf - -C ~/apps/ipad-yt'
 
       - name: Reiniciar e testar
