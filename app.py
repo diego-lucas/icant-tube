@@ -208,6 +208,40 @@ def cache():
     return jsonify(count=count, used=used, max=MAX_CACHE, free=shutil.disk_usage(CACHE).free)
 
 
+@app.route("/api/cache/list")
+def cache_list():
+    with hlock:
+        h = load_hist()
+    items = []
+    for f in os.listdir(CACHE):
+        if FINAL_RE.match(f):
+            try:
+                st = os.stat(os.path.join(CACHE, f))
+            except OSError:
+                continue
+            vid = f[:11]
+            items.append({"name": f, "id": vid, "quality": f[12:15], "size": st.st_size,
+                          "ts": st.st_mtime, "title": h.get(vid, {}).get("title") or vid,
+                          "duration": h.get(vid, {}).get("duration") or ""})
+    items.sort(key=lambda x: x["ts"], reverse=True)
+    return jsonify(items=items)
+
+
+@app.route("/api/cache/delete")
+def cache_delete():
+    name = request.args.get("name", "")
+    if not FINAL_RE.match(name):
+        abort(404)
+    with lock:
+        if name[:-4] in jobs:
+            return jsonify(ok=False, error="em uso")
+        try:
+            os.remove(os.path.join(CACHE, name))
+        except OSError:
+            return jsonify(ok=False, error="nao encontrado")
+    return jsonify(ok=True)
+
+
 @app.route("/api/search")
 def search():
     q = request.args.get("q", "").strip()[:100]

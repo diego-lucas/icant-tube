@@ -65,9 +65,15 @@ body{padding-top:64px}
 .pg{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.25)}
 .pg i{display:block;height:100%;background:#ff2a22}
 button,.card,.chip,.opt,#brand,.sec a{cursor:pointer}
+.cv{display:none;margin-top:8px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.cv .it{overflow:hidden;padding:8px 0;border-top:1px solid #2a2a2d;font-size:13px;line-height:1.3}
+.cv img{float:left;width:72px;height:40px;border-radius:5px;margin-right:8px;background:#232326}
+.cv .tt{overflow:hidden;max-height:2.6em;color:#f6ead2}
+.cv .sz{color:#9a9a9f;font-size:12px}
+.cv .del{float:right;margin-left:8px;padding:6px 10px;border:0;border-radius:14px;background:#2a1412;color:#ff4e45;font-size:13px}
 </style></head><body>
 <div id="top"><div id="brand">iCan’t<b>Tube</b></div><button id="gear" type="button"><svg width="24" height="24" viewBox="0 0 24 24" style="display:block;margin:0 auto"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#f6ead2" stroke-width="3.5" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#f6ead2" stroke-width="2.5"/></svg></button><form id="f" action="#"><input id="q" type="search" placeholder="Buscar" autocapitalize="off" autocorrect="off"><button id="go" type="submit">Buscar</button></form></div>
-<div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
+<div id="cfg"><div class="lbl">Qualidade do vídeo (vale para todos os aparelhos)</div><button id="q360" class="opt" type="button">360p · pronto rápido</button><button id="q720" class="opt" type="button">720p · melhor imagem</button><div class="lbl" id="cinfo" style="margin-top:14px">Cache: ...</div><button id="clst" class="opt" type="button">Ver vídeos em cache</button><div id="cvl" class="cv"></div><button id="cclr" class="opt" type="button">Limpar cache</button></div>
 <div id="wrap">
 <div id="player">
 <div id="box"><video id="vid" controls preload="metadata" webkit-playsinline playsinline></video>
@@ -235,7 +241,39 @@ function loadCache(url){
     $('cinfo').textContent = 'Cache: ' + d.count + ' vídeo(s), ' + mb(d.used) + ' de ' + mb(d.max) + ' · livre no celular: ' + mb(d.free);
   });
 }
-$('cclr').onclick = function(){ loadCache('/api/cache?clear=1'); };
+$('cclr').onclick = function(){ loadCache('/api/cache?clear=1'); if ($('cvl').style.display === 'block') { loadList(); } };
+function loadList(){
+  var box = $('cvl');
+  get('/api/cache/list', function(d){
+    if (!d) { return; }
+    box.innerHTML = '';
+    if (!d.items.length) { box.innerHTML = '<div class="lbl" style="padding:8px 0">Nenhum vídeo em cache.</div>'; return; }
+    var i;
+    for (i = 0; i < d.items.length; i++) {
+      (function(v){
+        var it = document.createElement('div'); it.className = 'it';
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'del'; b.textContent = 'Excluir';
+        b.onclick = function(){
+          get('/api/cache/delete?name=' + encodeURIComponent(v.name), function(r){
+            if (r && r.ok) { loadList(); loadCache(); } else { alert('Não foi possível excluir (' + (r && r.error ? r.error : 'erro') + ').'); }
+          });
+        };
+        var im = document.createElement('img'); im.src = '/thumb/' + v.id;
+        var t = document.createElement('div'); t.className = 'tt'; t.textContent = v.title;
+        var z = document.createElement('div'); z.className = 'sz'; z.textContent = v.quality + 'p · ' + mb(v.size);
+        it.appendChild(b); it.appendChild(im); it.appendChild(t); it.appendChild(z);
+        box.appendChild(it);
+      })(d.items[i]);
+    }
+  });
+}
+$('clst').onclick = function(){
+  var box = $('cvl');
+  if (box.style.display === 'block') { box.style.display = 'none'; $('clst').textContent = 'Ver vídeos em cache'; return; }
+  box.style.display = 'block';
+  $('clst').textContent = 'Ocultar vídeos em cache';
+  loadList();
+};
 function showCfg(d){
   $('q360').className = d.quality === '360' ? 'opt on' : 'opt';
   $('q720').className = d.quality === '720' ? 'opt on' : 'opt';
